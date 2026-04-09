@@ -1,0 +1,669 @@
+import React, { useState, useMemo, useRef } from 'react';
+import { 
+  Trophy, Users, Target, CheckCircle, XCircle, 
+  TrendingUp, Info, Building2, MapPin, Award, Search, Filter, Database, Upload, Calculator, Star, BarChart3
+} from 'lucide-react';
+
+// --- FUNÇÃO AUXILIAR: MÁSCARA DE CNPJ RAIZ ---
+const formatCnpjRaiz = (cnpjRaiz) => {
+  if (!cnpjRaiz) return '';
+  const cleanCnpj = cnpjRaiz.replace(/\D/g, '').padStart(8, '0');
+  return cleanCnpj.replace(/(\d{2})(\d{3})(\d{3})/, '$1.$2.$3');
+};
+
+// --- DADOS FIXOS (TOP 10 + Amostras com Memória de Cálculo e Pontuação) ---
+const initialData = [
+  { 
+    cnpjRaiz: '10249419', nome: 'CARGILL BIOENERGIA LTDA', aprendizes: 259, unidade: 'Quirinópolis', cidade: 'Quirinópolis', segmento: 'Alimentos e Bebidas', ind1: 100, ind2: 95, ind3: 12.3, elegivel: true, ptsInd1: 20, ptsInd2: 20, ptsInd3: 20, pts: 60, motivo: 'Volume massivo com alta taxa de retenção final. Pontuação máxima atingida.',
+    calc: { 
+      ind1: { num: 259, den: 259, textNum: 'Matrículas Finalísticas', textDen: 'Total Geral', pts: 20 }, 
+      ind2: { num: 95, den: 100, textNum: 'Concluídos', textDen: 'Previsão Término', pts: 20 }, 
+      ind3: { num: 259, den: 2105, textNum: 'Fase Escolar', textDen: 'Média Trab. Indústria', pts: 20 } 
+    }
+  },
+  { 
+    cnpjRaiz: '08322396', nome: 'CERRADINHO BIOENERGIA S.A.', aprendizes: 133, unidade: 'Quirinópolis', cidade: 'Chapadão do Céu', segmento: 'Sucroalcooleiro', ind1: 100, ind2: 100, ind3: 27.2, elegivel: true, ptsInd1: 20, ptsInd2: 20, ptsInd3: 20, pts: 60, motivo: 'Maior volume de aprendizes entre os tops com excepcional taxa de contratação (Ind. 3).',
+    calc: { 
+      ind1: { num: 133, den: 133, textNum: 'Matrículas Finalísticas', textDen: 'Total Geral', pts: 20 }, 
+      ind2: { num: 53, den: 53, textNum: 'Concluídos', textDen: 'Previsão Término', pts: 20 }, 
+      ind3: { num: 133, den: 488, textNum: 'Fase Escolar', textDen: 'Média Trab. Indústria', pts: 20 } 
+    }
+  },
+  { 
+    cnpjRaiz: '50955707', nome: 'HEINZ BRASIL S.A.', aprendizes: 113, unidade: 'Ítalo Bologna', cidade: 'Nerópolis', segmento: 'Alimentos e Bebidas', ind1: 90.2, ind2: 98, ind3: 5.6, elegivel: true, ptsInd1: 20, ptsInd2: 20, ptsInd3: 20, pts: 60, motivo: 'Atingiu a linha de corte de contratação e gabaritou a pontuação.',
+    calc: { 
+      ind1: { num: 102, den: 113, textNum: 'Matrículas Finalísticas', textDen: 'Total Geral', pts: 20 }, 
+      ind2: { num: 98, den: 100, textNum: 'Concluídos', textDen: 'Previsão Término', pts: 20 }, 
+      ind3: { num: 113, den: 1985, textNum: 'Fase Escolar', textDen: 'Média Trab. Indústria', pts: 20 } 
+    }
+  },
+  { 
+    cnpjRaiz: '00595322', nome: 'DENUSA DESTILARIA NOVA UNIAO S/A', aprendizes: 89, unidade: 'FATESG', cidade: 'Indiara', segmento: 'Sucroalcooleiro', ind1: 100, ind2: 100, ind3: 16.3, elegivel: true, ptsInd1: 20, ptsInd2: 20, ptsInd3: 20, pts: 60, motivo: 'Atingimento máximo em todos os indicadores. Alta retenção e contratação.',
+    calc: { 
+      ind1: { num: 89, den: 89, textNum: 'Matrículas Finalísticas', textDen: 'Total Geral', pts: 20 }, 
+      ind2: { num: 23, den: 23, textNum: 'Concluídos', textDen: 'Previsão Término', pts: 20 }, 
+      ind3: { num: 89, den: 543, textNum: 'Fase Escolar', textDen: 'Média Trab. Indústria', pts: 20 } 
+    }
+  },
+  { 
+    cnpjRaiz: '05643160', nome: 'ENERGETICA SERRANOPOLIS', aprendizes: 76, unidade: 'Jataí', cidade: 'Serranópolis', segmento: 'Energia GTD', ind1: 100, ind2: 100, ind3: 8.2, elegivel: true, ptsInd1: 20, ptsInd2: 20, ptsInd3: 20, pts: 60, motivo: 'Forte presença no sudoeste com alta taxa de absorção (contratação).',
+    calc: { 
+      ind1: { num: 76, den: 76, textNum: 'Matrículas Finalísticas', textDen: 'Total Geral', pts: 20 }, 
+      ind2: { num: 23, den: 23, textNum: 'Concluídos', textDen: 'Previsão Término', pts: 20 }, 
+      ind3: { num: 76, den: 926, textNum: 'Fase Escolar', textDen: 'Média Trab. Indústria', pts: 20 } 
+    }
+  },
+  { 
+    cnpjRaiz: '08598391', nome: 'ATVOS BIOENERGIA RIO CLARO', aprendizes: 55, unidade: 'Mineiros', cidade: 'Mineiros', segmento: 'Sucroalcooleiro', ind1: 100, ind2: 100, ind3: 10.1, elegivel: true, ptsInd1: 20, ptsInd2: 20, ptsInd3: 20, pts: 60, motivo: 'Operação sustentável com forte alinhamento industrial.',
+    calc: { 
+      ind1: { num: 55, den: 55, textNum: 'Matrículas Finalísticas', textDen: 'Total Geral', pts: 20 }, 
+      ind2: { num: 20, den: 20, textNum: 'Concluídos', textDen: 'Previsão Término', pts: 20 }, 
+      ind3: { num: 55, den: 544, textNum: 'Fase Escolar', textDen: 'Média Trab. Indústria', pts: 20 } 
+    }
+  },
+  { 
+    cnpjRaiz: '02949016', nome: 'CONTROL CONSTRUCOES LTDA.', aprendizes: 32, unidade: 'Aparecida', cidade: 'Aparecida', segmento: 'Construção Civil', ind1: 100, ind2: 100, ind3: 12.5, elegivel: true, ptsInd1: 20, ptsInd2: 20, ptsInd3: 20, pts: 60, motivo: '100% de finalísticos e conclusão. Excelente performance geral.',
+    calc: { 
+      ind1: { num: 32, den: 32, textNum: 'Matrículas Finalísticas', textDen: 'Total Geral', pts: 20 }, 
+      ind2: { num: 2, den: 2, textNum: 'Concluídos', textDen: 'Previsão Término', pts: 20 }, 
+      ind3: { num: 32, den: 256, textNum: 'Fase Escolar', textDen: 'Média Trab. Indústria', pts: 20 } 
+    }
+  },
+  { 
+    cnpjRaiz: '08048772', nome: 'FLORESTA S/A ACUCAR E ALCOOL', aprendizes: 25, unidade: 'Rio Verde', cidade: 'Rio Verde', segmento: 'Sucroalcooleiro', ind1: 100, ind2: 100, ind3: 9.5, elegivel: true, ptsInd1: 20, ptsInd2: 20, ptsInd3: 20, pts: 60, motivo: 'Cumprimento estrito das metas com foco em áreas fins da indústria.',
+    calc: { 
+      ind1: { num: 25, den: 25, textNum: 'Matrículas Finalísticas', textDen: 'Total Geral', pts: 20 }, 
+      ind2: { num: 23, den: 23, textNum: 'Concluídos', textDen: 'Previsão Término', pts: 20 }, 
+      ind3: { num: 25, den: 263, textNum: 'Fase Escolar', textDen: 'Média Trab. Indústria', pts: 20 } 
+    }
+  },
+  { 
+    cnpjRaiz: '05207076', nome: 'LINEA ALIMENTOS S/A', aprendizes: 22, unidade: 'Itumbiara', cidade: 'Itumbiara', segmento: 'Alimentos e Bebidas', ind1: 100, ind2: 100, ind3: 15.0, elegivel: true, ptsInd1: 20, ptsInd2: 20, ptsInd3: 20, pts: 60, motivo: 'Resultados perfeitos na aprendizagem básica.',
+    calc: { 
+      ind1: { num: 22, den: 22, textNum: 'Matrículas Finalísticas', textDen: 'Total Geral', pts: 20 }, 
+      ind2: { num: 5, den: 5, textNum: 'Concluídos', textDen: 'Previsão Término', pts: 20 }, 
+      ind3: { num: 22, den: 146, textNum: 'Fase Escolar', textDen: 'Média Trab. Indústria', pts: 20 } 
+    }
+  },
+  { 
+    cnpjRaiz: '44145845', nome: 'SOFTYS BRASIL LTDA.', aprendizes: 29, unidade: 'Aparecida', cidade: 'Aparecida', segmento: 'Celulose e Papel', ind1: 85.0, ind2: 92.0, ind3: 5.1, elegivel: true, ptsInd1: 15, ptsInd2: 20, ptsInd3: 20, pts: 55, motivo: 'Atingiu a elegibilidade, mas perdeu 5 pontos no Indicador 1 devido à margem de 85%.',
+    calc: { 
+      ind1: { num: 17, den: 20, textNum: 'Matrículas Finalísticas', textDen: 'Total Geral', pts: 15 }, 
+      ind2: { num: 23, den: 25, textNum: 'Concluídos', textDen: 'Previsão Término', pts: 20 }, 
+      ind3: { num: 29, den: 568, textNum: 'Fase Escolar', textDen: 'Média Trab. Indústria', pts: 20 } 
+    }
+  },
+];
+
+// --- COMPONENTE AUXILIAR: PLACAR DE PONTUAÇÃO ---
+const ScoreBoard = ({ ind1, ind2, ind3 }) => {
+  return (
+    <div className="grid grid-cols-3 gap-3 mb-8">
+      <div className="bg-white border border-slate-200 p-3 rounded-xl shadow-sm text-center">
+        <p className="text-[10px] uppercase font-bold text-slate-500 mb-1">Ind. 1 (Áreas Fins)</p>
+        <p className="text-xl font-black text-amber-600 flex items-center justify-center gap-1">
+          {ind1 !== undefined ? ind1 : '-'} <span className="text-xs text-slate-400 font-medium">pts</span>
+        </p>
+      </div>
+      <div className="bg-white border border-slate-200 p-3 rounded-xl shadow-sm text-center">
+        <p className="text-[10px] uppercase font-bold text-slate-500 mb-1">Ind. 2 (Conclusão)</p>
+        <p className="text-xl font-black text-amber-600 flex items-center justify-center gap-1">
+          {ind2 !== undefined ? ind2 : '-'} <span className="text-xs text-slate-400 font-medium">pts</span>
+        </p>
+      </div>
+      <div className="bg-white border border-slate-200 p-3 rounded-xl shadow-sm text-center">
+        <p className="text-[10px] uppercase font-bold text-slate-500 mb-1">Ind. 3 (Contratação)</p>
+        <p className="text-xl font-black text-amber-600 flex items-center justify-center gap-1">
+          {ind3 !== undefined ? ind3 : '-'} <span className="text-xs text-slate-400 font-medium">pts</span>
+        </p>
+      </div>
+    </div>
+  );
+};
+
+// --- COMPONENTE AUXILIAR: BARRA DE PROGRESSO ---
+const ProgressBar = ({ label, description, value, target, calcData }) => {
+  if (value === null || value === undefined) return null;
+
+  const isSuccess = value >= target;
+  const barColor = isSuccess ? 'bg-blue-600' : 'bg-red-500';
+  const widthPercentage = Math.min(Math.max((value / Math.max(target * 1.2, 100)) * 100, 0), 100);
+  const targetPercentage = (target / Math.max(target * 1.2, 100)) * 100;
+
+  return (
+    <div className="mb-6 bg-white border border-slate-100 p-5 rounded-2xl shadow-sm hover:shadow-md transition-shadow">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-3 gap-2">
+        <span className="text-base font-bold text-slate-800 flex-1 pr-2">{label}</span>
+        
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="text-right flex items-baseline gap-2">
+            <span className={`text-2xl font-black ${isSuccess ? 'text-blue-700' : 'text-red-600'}`}>
+              {value.toFixed(1)}%
+            </span>
+            <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded uppercase tracking-wider">Meta: {target}%</span>
+          </div>
+        </div>
+      </div>
+      
+      <p className="text-sm text-slate-500 mb-4 leading-relaxed pr-8">{description}</p>
+      
+      <div className="relative h-3 bg-slate-200 rounded-full overflow-hidden shadow-inner mb-4">
+        <div className={`absolute top-0 left-0 h-full rounded-full transition-all duration-1000 ${barColor}`} style={{ width: `${widthPercentage}%` }}></div>
+        <div className="absolute top-0 h-full w-1 bg-slate-800 z-10" style={{ left: `${targetPercentage}%` }} title={`Meta: ${target}%`}></div>
+      </div>
+      
+      {calcData && (
+        <div className="mt-4 bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <div className="flex items-center gap-2 mb-3 border-b border-slate-200 pb-2">
+            <Calculator size={14} className="text-slate-400" />
+            <span className="text-xs font-bold text-slate-600 uppercase tracking-widest">Memória de Cálculo</span>
+          </div>
+          <div className="flex items-center gap-4 text-center">
+            <div className="flex-1 bg-white p-2 rounded border border-slate-100 shadow-sm">
+              <span className="block text-[10px] text-slate-400 uppercase font-semibold mb-1">{calcData.textNum}</span>
+              <span className="font-black text-slate-700 text-lg">{calcData.num}</span>
+            </div>
+            <div className="text-slate-300 font-black text-xl">÷</div>
+            <div className="flex-1 bg-white p-2 rounded border border-slate-100 shadow-sm">
+              <span className="block text-[10px] text-slate-400 uppercase font-semibold mb-1">{calcData.textDen}</span>
+              <span className="font-black text-slate-700 text-lg">{calcData.den}</span>
+            </div>
+            <div className="text-slate-300 font-black text-xl">=</div>
+            <div className={`flex-1 p-2 rounded border shadow-sm ${isSuccess ? 'bg-blue-50 border-blue-100 text-blue-700' : 'bg-red-50 border-red-100 text-red-700'}`}>
+              <span className="block text-[10px] uppercase font-semibold mb-1 opacity-70">Resultado</span>
+              <span className="font-black text-lg">{value.toFixed(1)}%</span>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// --- COMPONENTE PRINCIPAL ---
+export default function App() {
+  // Estado centralizado da base
+  const [companyMap, setCompanyMap] = useState(() => {
+    const map = {};
+    initialData.forEach(c => {
+      map[c.cnpjRaiz] = {
+        ...c,
+        unidadeList: c.unidade ? c.unidade.split(', ') : []
+      };
+    });
+    return map;
+  });
+
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterUnit, setFilterUnit] = useState('Todas');
+  const [showOnlyTop10, setShowOnlyTop10] = useState(false);
+  const fileInputRef = useRef(null);
+
+  // --- MOTOR DE PROCESSAMENTO (RANKING E DESEMPATE) ---
+  const rankedBase = useMemo(() => {
+    const arr = Object.values(companyMap).sort((a, b) => {
+      const ptsA = typeof a.pts === 'number' ? a.pts : 0;
+      const ptsB = typeof b.pts === 'number' ? b.pts : 0;
+      
+      if (ptsB !== ptsA) return ptsB - ptsA; 
+      return (b.aprendizes || 0) - (a.aprendizes || 0); 
+    });
+
+    let currentRank = 1;
+    return arr.map(c => {
+      const rankStatus = (c.pts > 0 && c.elegivel !== false) ? currentRank++ : null;
+      return { ...c, rank: rankStatus };
+    });
+  }, [companyMap]);
+
+  // Seletor Inteligente
+  const [selectedCompanyId, setSelectedCompanyId] = useState(rankedBase[0]?.cnpjRaiz);
+  const selectedCompany = rankedBase.find(c => c.cnpjRaiz === selectedCompanyId) || rankedBase[0];
+
+  // --- PARSER DOS ARQUIVOS (ACEITA BASE E GERAL) ---
+  const handleFileUpload = (e) => {
+    const files = Array.from(e.target.files);
+    if (!files.length) return;
+
+    files.forEach(file => {
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        const text = evt.target.result;
+        const lines = text.split(/\r?\n/);
+        const headers = lines[0].split(';').map(h => h.trim().replace(/"/g, ''));
+
+        setCompanyMap(prev => {
+          const next = { ...prev };
+
+          // 1. LÓGICA ARQUIVO GERAL (Pontuação)
+          if (headers.some(h => h.includes('Referência') || h.includes('Referencia'))) {
+            const ptsIndex = 2; 
+            const refIndex = headers.findIndex(h => h.includes('Referência') || h.includes('Referencia'));
+            
+            for (let i = 1; i < lines.length; i++) {
+              if (!lines[i].trim()) continue;
+              const vals = lines[i].split(';');
+              const cnpj = vals[0]?.replace(/\D/g, '');
+              if (!cnpj) continue;
+
+              const existing = next[cnpj] || {
+                cnpjRaiz: cnpj,
+                nome: vals[1]?.trim(),
+                aprendizes: 0,
+                pts: 0,
+                unidadeList: [],
+                elegivel: true
+              };
+
+              const ref = vals[refIndex]?.trim();
+              const ptsVal = parseFloat(vals[ptsIndex]?.replace(',', '.') || 0);
+
+              const ptsInd1 = ref === 'Indicador 1' ? ptsVal : existing.ptsInd1;
+              const ptsInd2 = ref === 'Indicador 2' ? ptsVal : existing.ptsInd2;
+              const ptsInd3 = ref === 'Indicador 3' ? ptsVal : existing.ptsInd3;
+
+              next[cnpj] = {
+                ...existing,
+                ptsInd1,
+                ptsInd2,
+                ptsInd3,
+                pts: (ptsInd1 || 0) + (ptsInd2 || 0) + (ptsInd3 || 0),
+                motivo: 'Pontuação extraída do relatório Geral. As posições no ranking levam em conta os pontos e o desempate por volume de contratações.'
+              };
+            }
+          } 
+          // 2. LÓGICA ARQUIVO BASE (Elegibilidade e Aprendizes)
+          else if (headers.includes('Situação Elegibilidade')) {
+            for (let i = 1; i < lines.length; i++) {
+              if (!lines[i].trim()) continue;
+              const vals = lines[i].split(';');
+              const row = {};
+              headers.forEach((h, index) => { row[h] = vals[index] ? vals[index].trim() : ''; });
+
+              const cnpj = row['CNPJ Raiz'];
+              if (!cnpj) continue;
+
+              const existing = next[cnpj] || {
+                cnpjRaiz: cnpj,
+                nome: row['EmpresaAluno'],
+                aprendizes: 0,
+                pts: 0,
+                unidadeList: [],
+                rank: null
+              };
+
+              const updatedList = existing.unidadeList ? [...existing.unidadeList] : [];
+              if (row['Unidade'] && !updatedList.includes(row['Unidade'])) {
+                updatedList.push(row['Unidade']);
+              }
+              
+              let elegivel = existing.elegivel;
+              let motivo = existing.motivo;
+              
+              if (row['Situação Elegibilidade'] !== 'Elegível') {
+                elegivel = false;
+                motivo = 'Consta como Inelegível na auditoria da Base de Aprendizagem.';
+              } else if (elegivel !== false) {
+                elegivel = true;
+              }
+
+              next[cnpj] = {
+                ...existing,
+                aprendizes: (existing.aprendizes || 0) + (parseInt(row['Matriculas com Fase Escolar']) || 0),
+                unidadeList: updatedList,
+                unidade: updatedList.join(', '),
+                elegivel,
+                motivo
+              };
+            }
+          }
+          return next;
+        });
+      };
+      reader.readAsText(file, 'UTF-8');
+    });
+    setSearchTerm('');
+    setShowOnlyTop10(false);
+  };
+
+  // --- FILTROS PARA RENDERIZAÇÃO ---
+  const unidades = useMemo(() => {
+    const allUnidades = rankedBase.flatMap(item => item.unidadeList || []);
+    return ['Todas', ...new Set(allUnidades.filter(u => u))].sort();
+  }, [rankedBase]);
+
+  const filteredData = useMemo(() => {
+    if (showOnlyTop10) {
+      return rankedBase.filter(c => c.rank && c.rank <= 10);
+    }
+
+    return rankedBase.filter(company => {
+      const cleanSearchTerm = searchTerm.replace(/\D/g, ''); 
+      const matchSearch = company.nome.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                          (cleanSearchTerm.length > 0 && company.cnpjRaiz.includes(cleanSearchTerm));
+      
+      const compUnidades = company.unidade || '';
+      const matchUnit = filterUnit === 'Todas' || compUnidades.includes(filterUnit);
+      return matchSearch && matchUnit;
+    }); 
+  }, [searchTerm, filterUnit, rankedBase, showOnlyTop10]);
+
+  // Ações da Interface
+  const handleSearchChange = (e) => { setSearchTerm(e.target.value); if (showOnlyTop10) setShowOnlyTop10(false); };
+  const handleUnitChange = (e) => { setFilterUnit(e.target.value); if (showOnlyTop10) setShowOnlyTop10(false); };
+  const activateTop10View = (e) => { if (e) e.stopPropagation(); setShowOnlyTop10(true); setSearchTerm(''); setFilterUnit('Todas'); };
+  const clearFiltersAndShowAll = () => { setShowOnlyTop10(false); setSearchTerm(''); setFilterUnit('Todas'); };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans selection:bg-blue-100 selection:text-blue-900">
+      
+      <header className="bg-slate-900 text-white py-10 px-6 md:px-12 shadow-lg relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-blue-600 opacity-10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3"></div>
+        <div className="max-w-7xl mx-auto relative z-10">
+          
+          <div className="flex justify-between items-start mb-8 w-full relative">
+            <div className="flex items-center gap-2 z-10 pt-2 md:pt-4">
+              <div className="w-8 h-8 bg-blue-600 flex items-center justify-center rounded font-bold text-xl tracking-tighter shadow-sm">S</div>
+              <h2 className="text-blue-400 font-semibold tracking-wider text-xs uppercase hidden lg:block">Gestão da Educação Industrial SENAI-GO</h2>
+            </div>
+            
+            <div className="absolute left-1/2 -translate-x-1/2 -top-6 md:-top-10 z-10 hidden sm:block">
+              <img src="https://i.postimg.cc/MTx9rb1S/det_gep_senai.png" alt="DET GEP SENAI" className="h-10 md:h-12 object-contain drop-shadow-md brightness-0 invert opacity-90" />
+            </div>
+
+            <img src="https://i.postimg.cc/523sVhv0/workshop.png" alt="Workshop SENAI" className="h-12 md:h-16 object-contain drop-shadow-md z-10" />
+          </div>
+
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-8">
+            <div className="max-w-3xl">
+              <h1 className="text-3xl md:text-5xl font-black mb-4 tracking-tight">Prêmio Aprendizagem 2025</h1>
+              <p className="text-slate-300 text-sm md:text-base leading-relaxed mb-4">
+                Painel analítico integrado. Submeta os arquivos <strong className="text-white bg-blue-900/50 px-1 rounded">Base</strong> ou <strong className="text-white bg-blue-900/50 px-1 rounded">Geral.csv</strong> para aplicar o cruzamento automático do ranking. O sistema calculará a posição considerando a pontuação por indicador e utilizando o <strong>volume de contratados</strong> como critério rígido de desempate.
+              </p>
+              
+              <div className="flex flex-wrap items-center gap-3">
+                <input type="file" accept=".csv" multiple ref={fileInputRef} className="hidden" onChange={handleFileUpload} />
+                <button onClick={() => fileInputRef.current.click()} className="flex items-center gap-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-500 px-4 py-2.5 rounded-lg shadow-md transition-colors">
+                  <Upload size={16} /> Importar Relatórios (CSV)
+                </button>
+                {rankedBase.length > initialData.length && (
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-emerald-400 bg-emerald-900/40 px-3 py-1.5 rounded-full border border-emerald-800">
+                    <Database size={14} /> Dados atualizados via CSV!
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex gap-4 shrink-0 mt-6 md:mt-0">
+              <div className="bg-slate-800/80 backdrop-blur-sm p-5 rounded-2xl border border-slate-700 min-w-[150px] shadow-lg">
+                <p className="text-slate-400 text-xs mb-1 uppercase tracking-wider font-semibold">Empresas Analisadas</p>
+                <p className="text-4xl font-black text-white flex items-center gap-2 mt-1">
+                  <Building2 className="text-blue-500" size={28} /> {rankedBase.length}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-6 md:px-12 py-8">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-8">
+          <div className="flex flex-col md:flex-row gap-4 justify-between items-center">
+            <div className="w-full md:w-5/12">
+              <label className="block text-xs font-semibold text-slate-500 uppercase mb-2">Buscar Indústria</label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                <input 
+                  type="text" placeholder="Busque por nome ou CNPJ Raiz..." value={searchTerm}
+                  onChange={handleSearchChange}
+                  className="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-slate-50 text-sm font-medium"
+                />
+              </div>
+            </div>
+            <div className="w-full md:w-auto flex-1">
+              <label className="block text-xs font-semibold text-slate-500 uppercase mb-2">Filtrar por Unidade</label>
+              <div className="flex items-center gap-2">
+                <Filter size={18} className="text-slate-400" />
+                <select value={filterUnit} onChange={handleUnitChange} className="border border-slate-300 rounded-xl px-4 py-2.5 outline-none bg-slate-50 text-sm font-medium w-full min-w-[200px] max-w-[250px] truncate">
+                  {unidades.map(u => <option key={u} value={u}>{u}</option>)}
+                </select>
+              </div>
+            </div>
+            
+            <div className="w-full md:w-auto flex flex-col sm:flex-row gap-2 shrink-0 mt-4 md:mt-0 self-end">
+              <button 
+                onClick={clearFiltersAndShowAll}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition-all w-full md:w-auto justify-center bg-white text-slate-600 hover:bg-slate-100 border border-slate-300 hover:border-slate-400"
+              >
+                <Database size={18} className="text-slate-500" /> Exibir Todas
+              </button>
+
+              <button 
+                onClick={activateTop10View}
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm transition-all w-full md:w-auto justify-center ${
+                  showOnlyTop10 ? 'bg-gradient-to-r from-amber-400 to-amber-500 text-amber-950 shadow-md border border-amber-400'
+                    : 'bg-white text-slate-600 hover:bg-amber-50 border border-slate-300 hover:border-amber-300 hover:text-amber-700'
+                }`}
+              >
+                <Trophy size={18} className={showOnlyTop10 ? "text-amber-900" : "text-amber-500"} />
+                {showOnlyTop10 ? 'Exibindo Top 10' : 'Mostrar Top 10'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          
+          <div className="lg:col-span-5 flex flex-col h-[850px]">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-black flex items-center gap-2 text-slate-800">
+                {showOnlyTop10 ? (
+                  <><Trophy className="text-amber-500" /> Ranking Oficial</>
+                ) : (
+                  <><BarChart3 className="text-blue-500" size={24} /> Desempenho Geral</>
+                )}
+              </h3>
+              <span className="text-xs bg-slate-200 text-slate-700 px-3 py-1 rounded-full font-bold shadow-sm">
+                {filteredData.length} resultados
+              </span>
+            </div>
+            
+            <div className="flex-1 overflow-y-auto pr-2 space-y-3 custom-scrollbar pb-4">
+              {filteredData.map((company) => (
+                <div 
+                  key={company.cnpjRaiz}
+                  onClick={() => setSelectedCompanyId(company.cnpjRaiz)}
+                  className={`cursor-pointer group relative overflow-hidden transition-all duration-300 rounded-xl border ${
+                    selectedCompany?.cnpjRaiz === company.cnpjRaiz 
+                      ? 'border-blue-600 bg-white shadow-lg shadow-blue-900/10 ring-2 ring-blue-600 ring-offset-1' 
+                      : 'border-slate-200 bg-white hover:border-blue-300 hover:shadow-md'
+                  }`}
+                >
+                  <div className={`absolute top-0 left-0 w-12 h-full flex items-center justify-center font-black text-xl shadow-inner ${
+                    company.rank === 1 ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-amber-900' : 
+                    company.rank === 2 ? 'bg-gradient-to-b from-slate-200 to-slate-400 text-slate-800' :
+                    company.rank === 3 ? 'bg-gradient-to-b from-amber-600 to-amber-800 text-white' :
+                    company.rank && company.rank <= 10 ? 'bg-slate-100 text-slate-400' :
+                    company.rank ? 'bg-slate-50 text-slate-400 text-base border-r border-slate-200' :
+                    'bg-slate-100 text-slate-300 text-base'
+                  }`}>
+                    {company.rank ? `#${company.rank}` : '-'}
+                  </div>
+
+                  <div className="ml-12 p-4">
+                    <div className="flex justify-between items-start mb-1 gap-2">
+                      <h4 className="font-bold text-sm text-slate-900 line-clamp-2 leading-tight flex-1">
+                        {company.nome}
+                        <span className="block text-[10px] text-slate-400 font-mono mt-0.5">
+                          CNPJ Raiz: {formatCnpjRaiz(company.cnpjRaiz)}
+                        </span>
+                      </h4>
+                      
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        {company.rank && company.rank <= 10 && (
+                          <span className="bg-gradient-to-r from-amber-400 to-amber-500 text-white text-[9px] font-black px-2 py-0.5 rounded shadow-sm flex items-center gap-1 uppercase tracking-wider">
+                            <Trophy size={10} /> Top 10
+                          </span>
+                        )}
+                        <span className={`text-white text-[10px] font-black px-2 py-1 rounded shadow-sm w-full text-center ${
+                          company.elegivel === false ? 'bg-red-600' : 'bg-emerald-600'
+                        }`}>
+                          {company.elegivel === false ? 'INELEGÍVEL' : 'ELEGÍVEL'}
+                        </span>
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-center gap-2 mt-2 text-[11px] font-medium text-slate-500 uppercase flex-wrap">
+                      <span className="flex items-center gap-1 bg-slate-50 px-2 py-1 rounded border border-slate-100 shrink-0 max-w-[150px] truncate" title={company.unidade}>
+                        <MapPin size={12} className="text-blue-500 shrink-0"/> {company.unidade || '-'}
+                      </span>
+                      <span className="flex items-center gap-1 bg-slate-50 px-2 py-1 rounded border border-slate-100 shrink-0">
+                        <Users size={12} className="text-blue-500"/> {company.aprendizes} contratados
+                      </span>
+                      {company.pts > 0 && (
+                        <span className="flex items-center gap-1 bg-amber-50 px-2 py-1 rounded border border-amber-100 text-amber-700 shrink-0">
+                          <Star size={12} className="fill-amber-500" /> {company.pts} pts
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+              {filteredData.length === 0 && (
+                <div className="text-center py-12 text-slate-500 flex flex-col items-center bg-slate-100 rounded-xl border border-dashed border-slate-300 mx-2">
+                  <Search size={32} className="mb-2 text-slate-300" />
+                  <p>Nenhuma empresa encontrada.</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="lg:col-span-7">
+            {selectedCompany ? (
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden h-full flex flex-col">
+                <div className="bg-gradient-to-r from-slate-50 to-white border-b border-slate-200 p-6 md:p-8 relative">
+                  <div className="flex justify-between items-start mb-6 gap-4">
+                    <div className="pr-4">
+                      <p className="text-xs font-bold text-blue-600 uppercase tracking-wider mb-2 flex items-center gap-1.5 bg-blue-50 inline-flex px-2 py-1 rounded">
+                        <Building2 size={14} /> Ficha de Auditoria
+                      </p>
+                      <h2 className="text-2xl md:text-3xl font-black text-slate-900 leading-tight">
+                        {selectedCompany.nome}
+                      </h2>
+                    </div>
+                    
+                    <div className="flex gap-3 shrink-0 flex-wrap justify-end">
+                      {selectedCompany.rank && selectedCompany.rank <= 10 && (
+                        <div className="flex flex-col items-center justify-center bg-gradient-to-b from-amber-400 to-amber-500 text-white px-4 py-2 rounded-xl shadow-md border border-amber-500">
+                          <span className="font-black text-xl leading-none flex items-center gap-1.5"><Trophy size={18} /> TOP 10</span>
+                          <span className="text-[9px] uppercase tracking-widest mt-1 opacity-90 font-bold">Premiada</span>
+                        </div>
+                      )}
+                      
+                      {selectedCompany.pts > 0 && (
+                        <div className="flex flex-col items-center justify-center bg-slate-800 text-white px-4 py-2 rounded-xl shadow-sm border border-slate-700">
+                          <span className="font-black text-2xl leading-none flex items-center gap-1"><Star size={16} className="fill-amber-400 text-amber-400"/> {selectedCompany.pts}</span>
+                          <span className="text-[9px] uppercase tracking-widest mt-1 opacity-70">Pontuação Total</span>
+                        </div>
+                      )}
+                      
+                      {selectedCompany.elegivel === false ? (
+                        <div className="flex flex-col items-center bg-red-50 border border-red-200 text-red-700 px-4 py-2 rounded-xl shadow-sm">
+                          <XCircle size={24} className="mb-1" />
+                          <span className="text-[9px] font-black uppercase tracking-widest mt-1">Inelegível</span>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-center bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-2 rounded-xl shadow-sm">
+                          <CheckCircle size={24} className="mb-1" />
+                          <span className="text-[9px] font-black uppercase tracking-widest mt-1">Elegível</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-2">
+                    <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Colocação no Ranking</p>
+                      <p className="font-black text-xl text-slate-800 flex items-center gap-1">
+                        {selectedCompany.rank ? `#${selectedCompany.rank} Lugar` : '-'}
+                      </p>
+                    </div>
+                    <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
+                      <p className="text-[10px] font-bold text-blue-500 uppercase tracking-wider mb-1">Critério de Desempate</p>
+                      <p className="font-black text-xl text-blue-600 leading-none" title="Volume usado para o desempate oficial">
+                        {selectedCompany.aprendizes} <span className="text-sm font-bold text-blue-400">Contratados</span>
+                      </p>
+                    </div>
+                    <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm col-span-2">
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">CNPJ Raiz: {formatCnpjRaiz(selectedCompany.cnpjRaiz)}</p>
+                      <p className="font-bold text-sm text-slate-800 truncate" title={selectedCompany.unidade}>
+                        Unidades: {selectedCompany.unidade || '-'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-6 md:p-8 flex-1 bg-slate-50 overflow-y-auto custom-scrollbar">
+                  
+                  <h3 className="text-lg font-black mb-6 flex items-center gap-2 pb-3 border-b-2 border-slate-200 text-slate-800">
+                    <TrendingUp className="text-blue-500" /> Detalhamento Oficial por Indicador
+                  </h3>
+                  
+                  {/* Scoreboard Dinâmico (Lê diretamente da importação do Geral.csv ou fixo) */}
+                  {(selectedCompany.ptsInd1 !== undefined || selectedCompany.pts > 0) && (
+                    <ScoreBoard 
+                      ind1={selectedCompany.ptsInd1} 
+                      ind2={selectedCompany.ptsInd2} 
+                      ind3={selectedCompany.ptsInd3} 
+                    />
+                  )}
+
+                  {selectedCompany.ind1 !== null && selectedCompany.ind1 !== undefined ? (
+                    <div className="space-y-4">
+                      <ProgressBar label="Indicador 1: Áreas Finalísticas" description="Meta: Mínimo de 80% dos alunos nestas áreas estratégicas." value={selectedCompany.ind1} target={80} calcData={selectedCompany.calc?.ind1} />
+                      <ProgressBar label="Indicador 2: Conclusão dos Alunos" description="Meta: Pelo menos 91% de aprovação / formatura na jornada escolar." value={selectedCompany.ind2} target={91} calcData={selectedCompany.calc?.ind2} />
+                      <ProgressBar label="Indicador 3: Absorção e Contratação" description="Meta: Aprendizes contratados devem representar pelo menos 5% do quadro geral da indústria." value={selectedCompany.ind3} target={5} calcData={selectedCompany.calc?.ind3} />
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center h-48 text-center p-6 border-2 border-dashed border-slate-200 rounded-2xl bg-white mb-6">
+                      <Database size={40} className="text-slate-300 mb-3" />
+                      <h3 className="text-base font-bold text-slate-700 mb-2">Dados processados das Planilhas Gerais</h3>
+                      <p className="text-xs text-slate-500 max-w-md">
+                        As pontuações acima foram extraídas dinamicamente do relatório importado. O ranking atual calculou as posições somando as notas dos indicadores e utilizando o volume de contratações ({selectedCompany.aprendizes}) como critério estrito de desempate.
+                      </p>
+                    </div>
+                  )}
+
+                  <div className={`mt-4 p-5 rounded-2xl border-2 flex gap-4 transition-colors ${
+                    selectedCompany.elegivel === false ? 'bg-red-50/50 border-red-100' : 'bg-emerald-50/50 border-emerald-100'
+                  }`}>
+                    <div className="mt-0.5 shrink-0">
+                      <Info className={selectedCompany.elegivel === false ? 'text-red-600' : 'text-emerald-600'} size={24} />
+                    </div>
+                    <div>
+                      <h4 className={`text-sm font-black mb-1.5 uppercase tracking-wide ${selectedCompany.elegivel === false ? 'text-red-900' : 'text-emerald-900'}`}>
+                        Parecer de Avaliação
+                      </h4>
+                      <p className={`text-sm md:text-base leading-relaxed font-medium ${selectedCompany.elegivel === false ? 'text-red-800' : 'text-emerald-800'}`}>
+                        {selectedCompany.motivo || 'Posição alcançada através da soma dos indicadores e volume de contratação de aprendizes.'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="h-full bg-white rounded-2xl border border-slate-200 flex flex-col items-center justify-center text-slate-400 p-12 text-center shadow-sm">
+                <Target size={64} className="mb-4 text-slate-200" />
+                <h3 className="text-2xl font-black mb-2 text-slate-700">Selecione uma indústria</h3>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+      
+      <footer className="bg-slate-900 text-slate-400 py-8 text-center text-sm border-t-4 border-blue-600 mt-12">
+        <p className="font-bold text-white mb-2">SENAI Goiás &copy; 2025 - Gestão da Educação Industrial</p>
+      </footer>
+    </div>
+  );
+}
